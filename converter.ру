@@ -1,0 +1,189 @@
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime
+
+SOURCE = "https://masterclub.com.ua/mc500.xml"
+OUTPUT = "spmobile.xml"
+
+def translate(text):
+    if not text:
+        return text
+
+    replacements = {
+        "с чёрным тачскрином": "із чорним сенсорним склом",
+        "с белым тачскрином": "із білим сенсорним склом",
+        "чёрный": "чорний",
+        "чёрная": "чорна",
+        "чёрное": "чорне",
+        "чёрные": "чорні",
+        "белый": "білий",
+        "белая": "біла",
+        "белое": "біле",
+        "белые": "білі",
+        "Аккумуляторы": "Акумулятори",
+        "Аккумулятор": "Акумулятор",
+        "Прочие запчасти": "Інші запчастини",
+        "Оборудование и химия": "Обладнання та хімія",
+        "Аксессуары": "Аксесуари",
+        "Товары для дома": "Товари для дому",
+        "Энерготовары": "Енерготовари",
+        "Дисплеи": "Дисплеї",
+        "с рамкой": "із рамкою",
+        "без рамки": "без рамки",
+        "с тачскрином": "із сенсорним склом",
+        "без тачскрина": "без сенсорного скла",
+    }
+
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+
+    return text
+
+
+def main():
+
+    print("Завантаження Masterclub...")
+
+    request = urllib.request.Request(
+        SOURCE,
+        headers={
+            "User-Agent": "Mozilla/5.0"
+        }
+    )
+
+    with urllib.request.urlopen(request, timeout=120) as response:
+        data = response.read()
+
+    print("XML завантажено:", len(data), "байт")
+
+    root = ET.fromstring(data)
+
+    shop = root.find("shop")
+
+    if shop is None:
+        raise Exception("Не знайдено <shop>")
+
+
+    # --------------------------------------------------
+    # Категорії
+    # --------------------------------------------------
+
+    categories = shop.find("categories")
+
+    if categories is not None:
+
+        for category in categories.findall("category"):
+
+            if category.text:
+                category.text = translate(category.text)
+
+
+    # --------------------------------------------------
+    # Товари
+    # --------------------------------------------------
+
+    offers = shop.find("offers")
+
+    if offers is None:
+        raise Exception("Не знайдено <offers>")
+
+
+    count = 0
+    in_stock = 0
+    out_of_stock = 0
+
+
+    for offer in offers.findall("offer"):
+
+        count += 1
+
+        # ----------------------------------------------
+        # Наявність
+        # ----------------------------------------------
+
+        available = offer.get("available")
+
+        if available == "true":
+
+            in_stock += 1
+
+            offer.set("available", "true")
+
+        elif available == "false":
+
+            # ВАЖЛИВО:
+            # UA Market:
+            # false = На замовлення
+            # ""    = Немає в наявності
+
+            out_of_stock += 1
+
+            offer.set("available", "")
+
+
+        # ----------------------------------------------
+        # Назва
+        # ----------------------------------------------
+
+        name = offer.find("name")
+
+        if name is not None and name.text:
+            name.text = translate(name.text)
+
+
+    # --------------------------------------------------
+    # Назва магазину
+    # --------------------------------------------------
+
+    name = shop.find("name")
+
+    if name is not None:
+        name.text = "SPmobile"
+
+
+    url = shop.find("url")
+
+    if url is not None:
+        url.text = "https://spmobile.ua.market/"
+
+
+    # --------------------------------------------------
+    # XML
+    # --------------------------------------------------
+
+    tree = ET.ElementTree(root)
+
+    ET.indent(tree, space="    ")
+
+    tree.write(
+        OUTPUT,
+        encoding="utf-8",
+        xml_declaration=True
+    )
+
+
+    print("")
+    print("Готово!")
+    print("Товарів:", count)
+    print("В наявності:", in_stock)
+    print("Немає в наявності:", out_of_stock)
+    print("Файл:", OUTPUT)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+### Після вставки
+
+Прокрути вниз і натисни:
+
+**Commit changes**
+
+Після цього **нічого більше не натискай**.
+
+Напиши мені:
+
+**«код вставив»**
+
+і я дам наступний крок — ми налаштуємо GitHub так, щоб цей код **сам запускався**, завантажував `mc500.xml` і створював `spmobile.xml`.

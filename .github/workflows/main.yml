@@ -1,0 +1,33 @@
+name: Masterclub Converter
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Отримати репозиторій
+        uses: actions/checkout@v4
+
+      - name: Встановити Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Запустити конвертер
+        run: python converter.py
+
+      - name: Зберегти результат
+        run: |
+          git config user.name "Masterclub Converter"
+          git config user.email "actions@github.com"
+          git add spmobile.xml
+          git commit -m "Оновлення каталогу Masterclub" || echo "Немає змін"
+          git push

@@ -1,0 +1,153 @@
+import urllib.request
+import xml.etree.ElementTree as ET
+
+SOURCE = "https://masterclub.com.ua/mc500.xml"
+OUTPUT = "spmobile.xml"
+
+REPLACEMENTS = {
+    "с чёрным тачскрином": "із чорним сенсорним склом",
+    "с белым тачскрином": "із білим сенсорним склом",
+    "с тачскрином": "із сенсорним склом",
+    "без тачскрина": "без сенсорного скла",
+    "с рамкой": "із рамкою",
+    "без рамки": "без рамки",
+
+    "чёрный": "чорний",
+    "чёрная": "чорна",
+    "чёрное": "чорне",
+    "чёрные": "чорні",
+
+    "белый": "білий",
+    "белая": "біла",
+    "белое": "біле",
+    "белые": "білі",
+
+    "Аккумуляторы": "Акумулятори",
+    "Аккумулятор": "Акумулятор",
+    "Прочие запчасти": "Інші запчастини",
+    "Оборудование и химия": "Обладнання та хімія",
+    "Аксессуары": "Аксесуари",
+    "Товары для дома": "Товари для дому",
+    "Энерготовары": "Енерготовари",
+    "Дисплеи": "Дисплеї",
+}
+
+
+def translate(text):
+    if not text:
+        return text
+
+    for old, new in REPLACEMENTS.items():
+        text = text.replace(old, new)
+
+    return text
+
+
+print("Завантажую Masterclub...")
+
+request = urllib.request.Request(
+    SOURCE,
+    headers={"User-Agent": "Mozilla/5.0"}
+)
+
+with urllib.request.urlopen(request, timeout=120) as response:
+    data = response.read()
+
+print("Отримано:", len(data), "байт")
+
+root = ET.fromstring(data)
+
+shop = root.find("shop")
+
+if shop is None:
+    raise Exception("Не знайдено shop")
+
+
+# Категорії
+categories = shop.find("categories")
+
+if categories is not None:
+    for category in categories.findall("category"):
+        if category.text:
+            category.text = translate(category.text)
+
+
+# Товари
+offers = shop.find("offers")
+
+if offers is None:
+    raise Exception("Не знайдено offers")
+
+
+total = 0
+available_count = 0
+unavailable_count = 0
+
+for offer in offers.findall("offer"):
+
+    total += 1
+
+    # -----------------------------
+    # НАЯВНІСТЬ
+    # -----------------------------
+
+    available = offer.get("available")
+
+    if available == "true":
+
+        # Є в наявності
+        offer.set("available", "true")
+        available_count += 1
+
+    elif available == "false":
+
+        # ВАЖЛИВО:
+        # UA Market:
+        # false = На замовлення
+        # порожнє = Немає в наявності
+
+        offer.set("available", "")
+        unavailable_count += 1
+
+
+    # -----------------------------
+    # НАЗВА
+    # -----------------------------
+
+    name = offer.find("name")
+
+    if name is not None and name.text:
+        name.text = translate(name.text)
+
+
+print("Товарів:", total)
+print("В наявності:", available_count)
+print("Немає в наявності:", unavailable_count)
+
+
+# Назва магазину
+name = shop.find("name")
+
+if name is not None:
+    name.text = "SPmobile"
+
+
+# URL магазину
+url = shop.find("url")
+
+if url is not None:
+    url.text = "https://spmobile.ua.market/"
+
+
+# Запис XML
+ET.indent(root, space="    ")
+
+tree = ET.ElementTree(root)
+
+tree.write(
+    OUTPUT,
+    encoding="utf-8",
+    xml_declaration=True
+)
+
+print("Готово: spmobile.xml")
